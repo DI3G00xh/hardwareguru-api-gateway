@@ -11,6 +11,9 @@ import {
   SimularController,
 } from './simulador.controller';
 import { SimuladorService } from './simulador.service';
+import { KafkaModule } from '../kafka/kafka.module';
+
+
 
 const getProtoPath = () => {
   const baseDir =
@@ -28,6 +31,7 @@ const getProtoPath = () => {
 @Module({
   imports: [
     CatalogoModule,
+    KafkaModule,
     ClientsModule.registerAsync([
       {
         name: 'SIMULATOR_PACKAGE',

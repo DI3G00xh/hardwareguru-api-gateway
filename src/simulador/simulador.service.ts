@@ -9,10 +9,13 @@ import {
   NotFoundException,
   NotImplementedException,
   OnModuleInit,
+  Optional,
   ServiceUnavailableException,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+
+
 import { Metadata, status as GrpcStatus } from '@grpc/grpc-js';
 import type { ClientGrpc } from '@nestjs/microservices';
 import { Observable, TimeoutError, firstValueFrom, timeout } from 'rxjs';
@@ -31,6 +34,11 @@ import type {
   SimulacionResultadoGateway,
   SimulatorServiceClient,
 } from './interfaces/simulador.interface';
+import { randomUUID } from 'crypto';
+import { KafkaService } from '../kafka/kafka.service';
+
+
+
 
 const GRPC_DEADLINE_MS = 3000;
 
@@ -47,8 +55,9 @@ export class SimuladorService implements OnModuleInit {
   private simulatorClient: SimulatorServiceClient;
 
   constructor(
-    @Inject('SIMULATOR_PACKAGE') private readonly client: ClientGrpc,
-    private readonly catalogoService: CatalogoService,
+  @Inject('SIMULATOR_PACKAGE') private readonly client: ClientGrpc,
+  private readonly catalogoService: CatalogoService,
+  @Optional() private readonly kafkaService?: KafkaService,
   ) {}
 
   onModuleInit() {
@@ -234,6 +243,18 @@ export class SimuladorService implements OnModuleInit {
     const response = await this.callGrpc((metadata, options) =>
       this.simulatorClient.guardarBuild(payload, metadata, options),
     );
+    const fechaCreacion = new Date().toISOString();
+
+    await this.kafkaService?.publishBuildSaved({
+      eventId: randomUUID(),
+      userId: payload.user_id,
+      buildId: String(response.build_id),
+      buildName: payload.nombre_build || 'Mi Build',
+      consumoEstimadoW: payload.consumo_total_watts,
+      potenciaFuenteW: payload.psu_watts ?? 0,
+      ocurridoEn: fechaCreacion,
+    });
+
 
     return this.toBuildFrontendResponse(
       {
@@ -257,7 +278,7 @@ export class SimuladorService implements OnModuleInit {
         consumoTotalWatts: payload.consumo_total_watts,
         cuelloBotellaPorcentaje: payload.cuello_botella_porcentaje ?? 0,
         estadoRiesgo: payload.estado_riesgo ?? 'Óptimo',
-        fechaCreacion: new Date().toISOString(),
+        fechaCreacion: fechaCreacion,
       },
       motivo,
     );
