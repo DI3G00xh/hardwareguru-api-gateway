@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -37,5 +38,11 @@ export class AlertsController {
   @Patch(':id/read')
   async markAsRead(@Param('id') id: string, @Req() req?: RequestWithAuth) {
     return this.alertsService.markAsRead(id, extractUserId(req));
+  }
+
+  @Delete(':id')
+  async deleteAlert(@Param('id') id: string, @Req() req?: RequestWithAuth) {
+    await this.alertsService.deleteAlert(id, extractUserId(req));
+    return { success: true, mensaje: 'Alerta eliminada correctamente' };
   }
 }

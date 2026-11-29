@@ -9,12 +9,14 @@ describe('AlertsController', () => {
   let service: {
     listAlerts: jest.Mock<any>;
     markAsRead: jest.Mock<any>;
+    deleteAlert: jest.Mock<any>;
   };
 
   beforeEach(async () => {
     service = {
       listAlerts: jest.fn(),
       markAsRead: jest.fn(),
+      deleteAlert: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -68,6 +70,11 @@ describe('AlertsController', () => {
         headers: {},
       }),
     ).rejects.toThrow(UnauthorizedException);
+    await expect(
+      controller.deleteAlert('8f14e45f-ceea-4e8f-9d42-9c1f4b2a7c10', {
+        headers: {},
+      }),
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('debe delegar markAsRead con id y userId autenticado', async () => {
@@ -89,5 +96,27 @@ describe('AlertsController', () => {
 
     expect(service.markAsRead).toHaveBeenCalledWith(alertId, 'u1');
     expect(result).toBe(updated);
+  });
+
+  it('debe delegar deleteAlert con id y userId autenticado', async () => {
+    const alertId = '8f14e45f-ceea-4e8f-9d42-9c1f4b2a7c10';
+    service.deleteAlert.mockResolvedValue(undefined);
+
+    const result = await controller.deleteAlert(alertId, {
+      user: {
+        id: 'u1',
+        role: 'user',
+        roles: ['user'],
+        scopes: [],
+        authType: 'jwt',
+      },
+      headers: {},
+    });
+
+    expect(service.deleteAlert).toHaveBeenCalledWith(alertId, 'u1');
+    expect(result).toEqual({
+      success: true,
+      mensaje: 'Alerta eliminada correctamente',
+    });
   });
 });

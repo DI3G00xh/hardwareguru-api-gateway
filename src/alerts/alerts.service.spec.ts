@@ -31,12 +31,14 @@ describe('AlertsService', () => {
   let mockHttpService: {
     get: jest.Mock<any>;
     patch: jest.Mock<any>;
+    delete: jest.Mock<any>;
   };
 
   beforeEach(async () => {
     mockHttpService = {
       get: jest.fn(),
       patch: jest.fn(),
+      delete: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -139,6 +141,71 @@ describe('AlertsService', () => {
       );
 
       await expect(service.listAlerts('u1')).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+  });
+
+  describe('deleteAlert', () => {
+    it('debe validar pertenencia y llamar DELETE /alerts/{id}?userId=...', async () => {
+      mockHttpService.get.mockReturnValue(of({ data: [SAMPLE_ALERT] }));
+      mockHttpService.delete.mockReturnValue(of({ data: undefined }));
+
+      await service.deleteAlert(SAMPLE_ALERT.id.toUpperCase(), 'u1');
+
+      expect(mockHttpService.get).toHaveBeenCalledWith(
+        'http://alerts-api:8080/alerts',
+        {
+          params: { userId: 'u1' },
+          timeout: 5000,
+        },
+      );
+      expect(mockHttpService.delete).toHaveBeenCalledWith(
+        `http://alerts-api:8080/alerts/${SAMPLE_ALERT.id.toUpperCase()}`,
+        {
+          params: { userId: 'u1' },
+          timeout: 5000,
+        },
+      );
+    });
+
+    it('debe rechazar con 404 sin llamar DELETE si la alerta no pertenece al usuario', async () => {
+      mockHttpService.get.mockReturnValue(of({ data: [SAMPLE_ALERT] }));
+
+      await expect(
+        service.deleteAlert('11111111-1111-1111-1111-111111111111', 'u1'),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockHttpService.delete).not.toHaveBeenCalled();
+    });
+
+    it('debe validar UUID y userId antes de llamar al servicio', async () => {
+      await expect(service.deleteAlert('no-es-uuid', 'u1')).rejects.toThrow(
+        BadRequestException,
+      );
+      await expect(service.deleteAlert(SAMPLE_ALERT.id, '')).rejects.toThrow(
+        UnauthorizedException,
+      );
+
+      expect(mockHttpService.get).not.toHaveBeenCalled();
+      expect(mockHttpService.delete).not.toHaveBeenCalled();
+    });
+
+    it('debe mapear timeout y fallo de red en DELETE a 504 y 503', async () => {
+      mockHttpService.get.mockReturnValue(of({ data: [SAMPLE_ALERT] }));
+      mockHttpService.delete.mockReturnValue(
+        throwError(() => new TimeoutError()),
+      );
+
+      await expect(service.deleteAlert(SAMPLE_ALERT.id, 'u1')).rejects.toThrow(
+        GatewayTimeoutException,
+      );
+
+      mockHttpService.delete.mockReturnValue(
+        throwError(() => ({ code: 'ECONNREFUSED' })),
+      );
+
+      await expect(service.deleteAlert(SAMPLE_ALERT.id, 'u1')).rejects.toThrow(
         ServiceUnavailableException,
       );
     });

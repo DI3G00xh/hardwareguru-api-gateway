@@ -60,6 +60,49 @@ export class AlertsService {
     }
   }
 
+  async deleteAlert(id: string, userId?: string): Promise<void> {
+    const resolvedUserId = this.requireUserId(userId);
+    const normalizedId = id?.trim() ?? '';
+
+    if (!GUID_REGEX.test(normalizedId)) {
+      throw new BadRequestException(
+        'El identificador de la alerta debe ser un UUID válido',
+      );
+    }
+
+    const userAlerts = await this.listAlerts(resolvedUserId);
+    const ownsAlert = userAlerts.some(
+      (alert) =>
+        typeof alert?.id === 'string' &&
+        alert.id.toLowerCase() === normalizedId.toLowerCase(),
+    );
+
+    if (!ownsAlert) {
+      throw new NotFoundException({
+        type: 'https://tools.ietf.org/html/rfc9110#section-15.5.5',
+        title: 'Alerta no encontrada',
+        status: 404,
+        detail: `No existe una alerta con id ${normalizedId}.`,
+      });
+    }
+
+    try {
+      await firstValueFrom(
+        this.httpService
+          .delete(
+            `${this.alertsServiceUrl}/alerts/${encodeURIComponent(normalizedId)}`,
+            {
+              params: { userId: resolvedUserId },
+              timeout: this.timeoutMs,
+            },
+          )
+          .pipe(timeout(this.timeoutMs)),
+      );
+    } catch (error) {
+      this.handleHttpError(error);
+    }
+  }
+
   async markAsRead(id: string, userId?: string): Promise<AlertResponse> {
     const resolvedUserId = this.requireUserId(userId);
     const normalizedId = id?.trim() ?? '';
